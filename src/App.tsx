@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { createRoom, joinRoom, type Handlers, type Player, type Room, type Session } from './net'
 import { GAMES } from './games'
 import { isMuted, setMuted, sfx, who } from './util'
+import { Solo } from './games/sweets'
 
 type Toast = { id: number; text: string; err?: boolean }
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [room, setRoom] = useState<Room | null>(null)
+  const [solo, setSolo] = useState<string | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
   const toast = (text: string, err = false) => {
     const id = Math.random()
@@ -52,7 +54,8 @@ export default function App() {
   return (
     <>
       <div className="bg" />
-      {!session || !room ? <Home go={go} />
+      {solo ? <Solo key={solo} name={solo} onExit={() => setSolo(null)} toast={toast} />
+        : !session || !room ? <Home go={go} solo={n => { localStorage.setItem('name', n); setSolo(n) }} />
         : room.playing && room.gs ? <GameScreen room={room} s={session} onLeave={leave} />
           : <Lobby room={room} s={session} onLeave={leave} toast={toast} />}
       <div className="toasts">{toasts.map(t => <div key={t.id} className={`toast ${t.err ? 'err' : ''}`}>{t.text}</div>)}</div>
@@ -60,7 +63,7 @@ export default function App() {
   )
 }
 
-function Home({ go }: { go: (code: string | null, name: string) => Promise<void> }) {
+function Home({ go, solo }: { go: (code: string | null, name: string) => Promise<void>; solo: (name: string) => void }) {
   const [name, setName] = useState(localStorage.getItem('name') ?? '')
   const [code, setCode] = useState(new URLSearchParams(location.search).get('room') ?? '')
   const [busy, setBusy] = useState<'create' | 'join' | null>(null)
@@ -90,7 +93,9 @@ function Home({ go }: { go: (code: string | null, name: string) => Promise<void>
             onKeyDown={e => e.key === 'Enter' && ok && code.length === 5 && run('join')} />
           <button className="secondary" disabled={!ok || code.length !== 5 || !!busy} onClick={() => run('join')}>{busy === 'join' ? 'Joining…' : 'Join'}</button>
         </div>
-        <p className="muted small">No sign-up. Rooms and scores disappear when the host leaves.</p>
+        <div className="or"><span>or play alone</span></div>
+        <button className="ghost big" disabled={!ok} onClick={() => solo(name.trim())}>🍬 Sugar Rush solo levels</button>
+        <p className="muted small">No sign-up. Rooms and scores disappear when the host leaves. Solo progress is saved in this browser under your name.</p>
       </section>
     </main>
   )
@@ -143,6 +148,7 @@ function Lobby({ room, s, onLeave, toast }: { room: Room; s: Session; onLeave: (
             </button>
           ))}
         </div>
+        {g.Options && <g.Options opts={room.opts} set={s.host ? (key, value) => s.send({ type: 'room:opt', key, value }) : undefined} />}
         {room.players.length > g.max && <p className="muted small">{g.name} seats {g.max}. The other players will watch as spectators.</p>}
         {s.host
           ? <button className="primary big" disabled={room.players.length < g.min} onClick={() => s.send({ type: 'room:start' })}>

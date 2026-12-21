@@ -7,16 +7,18 @@ export type Score = { name: string; wins: number; pts: number }
 export type Room = {
   code: string; host: string; players: Player[]; max: number
   game: string; playing: boolean; round: number; gs: any
+  opts: Record<string, any> // per-game settings the host picks in the lobby (e.g. difficulty)
   board: Record<string, Score> // room leaderboard: lives in host memory only, gone when the host leaves
 }
 export type Action = { type: string; [k: string]: any }
 export type GameProps = { room: Room; me: string; gs: any; send: (a: Action) => void }
 export type GameDef = {
   id: string; name: string; emoji: string; blurb: string; min: number; max: number; hue: number
-  init(ps: Player[]): any                         // gs must carry ids[], over, result {winner?, pts}
+  init(ps: Player[], opts?: Record<string, any>): any // gs must carry ids[], over, result {winner?, pts}
   act(gs: any, pid: string, a: Action): void      // runs on host only; throw Error to reject a move
   leave(gs: any, pid: string): void
   view?(gs: any, pid: string): any                // hide secret info (hands, racks) per player
+  Options?: FC<{ opts: Record<string, any>; set?: (k: string, v: any) => void }> // lobby settings; set only for the host
   Comp: FC<GameProps>
 }
 export type Handlers = { onRoom(r: Room): void; onError(msg: string): void; onClose(msg: string): void }
@@ -44,7 +46,7 @@ export function createRoom(name: string, h: Handlers): Promise<Session> {
       opened = true
       const room: Room = {
         code, host: me, players: [{ id: me, name: cleanName(name), color: COLORS[0] }],
-        max: 6, game: GAMES[0].id, playing: false, round: 0, gs: null, board: {},
+        max: 6, game: GAMES[0].id, playing: false, round: 0, gs: null, board: {}, opts: {},
       }
       const conns = new Map<string, DataConnection>(), seen = new Map<string, number>()
       const view = (pid: string): Room => {
@@ -76,10 +78,11 @@ export function createRoom(name: string, h: Handlers): Promise<Session> {
             if (pid !== me) return
             if (a.type === 'room:max') room.max = Math.min(10, Math.max(2, a.n | 0))
             if (a.type === 'room:pick' && !room.playing && GAMES.some(g => g.id === a.game)) room.game = a.game
+            if (a.type === 'room:opt' && !room.playing && typeof a.key === 'string' && ['string', 'number', 'boolean'].includes(typeof a.value)) room.opts = { ...room.opts, [a.key]: a.value }
             if (a.type === 'room:start') {
               const g = byId(room.game)
               if (room.players.length < g.min) throw new Error(`${g.name} needs at least ${g.min} players`)
-              room.gs = g.init(room.players.slice(0, g.max))
+              room.gs = g.init(room.players.slice(0, g.max), room.opts)
               room.playing = true
               room.round++
             }
