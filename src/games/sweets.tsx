@@ -5,6 +5,7 @@ import {
   N, PRESETS, adj, findMove, fromCode, goals, levelFor, loadSave, move, newGame, progress, record, snap, stars, storeSave, toCode, top, xy,
   type Frame, type Game, type Level,
 } from './sweets-engine'
+import { Candy, CandyDefs } from './candies'
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const DIFFS = ['easy', 'medium', 'hard'] as const
@@ -77,12 +78,13 @@ export function Board({ lv, seed, locked, onMove }: { lv: Level; seed: number; l
 
   return (
     <div className="sr">
+      <CandyDefs />
       <div className="sr-hud">
         <div className="sr-stat"><small>Moves</small><b className={f.moves <= 3 ? 'low' : ''}>{f.moves}</b></div>
         <div className="sr-goals">
           {goals({ ...f, lv }).map((o, k) => (
             <div key={k} className={`sr-goal ${o.have >= o.need ? 'ok' : ''}`}>
-              {o.kind === 'c' ? <span className={`sr-icon sr-candy c${o.c}`} /> : <span className={`sr-icon ${o.kind}`} />}
+              <span className={`sr-icon ${o.kind}`}>{o.kind === 'c' && <Candy c={o.c!} />}</span>
               <span>{o.kind === 's' ? `${o.need.toLocaleString()} pts` : o.have >= o.need ? '✓' : o.kind === 'c' ? `${o.have}/${o.need}` : o.need - o.have}</span>
             </div>
           ))}
@@ -91,14 +93,14 @@ export function Board({ lv, seed, locked, onMove }: { lv: Level; seed: number; l
       </div>
       <div className="sr-board" ref={ref} onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={() => (start.current = null)}>
         <div className="sr-tiles">
-          {f.cells.map((_, i) => <div key={i} className={`${f.jelly[i] ? 'j' + f.jelly[i] : ''} ${f.crate[i] ? 'k' + f.crate[i] : ''}`} />)}
+          {f.cells.map((_, i) => <div key={i} className={`${(xy(i)[0] + xy(i)[1]) % 2 ? 'dk' : ''} ${f.jelly[i] ? 'j' + f.jelly[i] : ''} ${f.crate[i] ? 'k' + f.crate[i] : ''}`} />)}
         </div>
         {f.cells.map((k, i) => k && (
           <div key={k.id} className={`sr-candy c${k.c} ${k.s} ${sel === i ? 'sel' : ''} ${hint.includes(i) ? 'hint' : ''}`}
-            style={{ '--x': xy(i)[0], '--y': xy(i)[1], '--d': f.drop[k.id] ?? 0 } as React.CSSProperties} />
+            style={{ '--x': xy(i)[0], '--y': xy(i)[1], '--d': f.drop[k.id] ?? 0 } as React.CSSProperties}><Candy c={k.c} /></div>
         ))}
         {f.pop.map(p => (
-          <div key={'p' + p.k.id} className={`sr-candy pop c${p.k.c} ${p.k.s}`} style={{ '--x': xy(p.i)[0], '--y': xy(p.i)[1] } as React.CSSProperties} />
+          <div key={'p' + p.k.id} className={`sr-candy pop c${p.k.c} ${p.k.s}`} style={{ '--x': xy(p.i)[0], '--y': xy(p.i)[1] } as React.CSSProperties}><Candy c={p.k.c} /></div>
         ))}
       </div>
       <p className="muted small center">Swipe a candy, or tap two neighbours, to swap them. Line up 3 or more. Match 4 for a striped candy, an L or T for a wrapped one, and 5 for a colour bomb.</p>
@@ -133,7 +135,7 @@ export function Solo({ name, onExit, toast }: { name: string; onExit: () => void
   }
 
   if (lvl !== null) return (
-    <div className="game-screen">
+    <div className="game-screen candyland">
       <header className="topbar">
         <div className="tb-left">
           <button className="ghost sm" onClick={() => setLvl(null)}>← Levels</button>
@@ -167,7 +169,7 @@ export function Solo({ name, onExit, toast }: { name: string; onExit: () => void
   const total = save.s.split('').reduce((a, c) => a + +c, 0)
   const last = top(save)
   return (
-    <main className="solo">
+    <main className="solo candyland">
       <section className="panel solo-head">
         <div className="row between wrap">
           <button className="ghost sm" onClick={onExit}>← Home</button>
@@ -226,7 +228,7 @@ function Race({ room, me, gs, send }: GameProps) {
   const report = (g: Game) => live.current({ type: 'prog', prog: progress(g), score: g.score, moves: g.moves, done: g.done, won: g.won })
   const ranking = [...gs.ids].sort((a: string, b: string) => gs.p[b].prog - gs.p[a].prog || gs.p[b].score - gs.p[a].score)
   return (
-    <div className="bubbles">
+    <div className="bubbles candyland">
       {playing && (
         <div className="bd-main">
           <Board lv={PRESETS[gs.diff]} seed={gs.seed} locked={gs.over} onMove={report} />
