@@ -5,8 +5,10 @@ import {
   N, PRESETS, adj, findMove, fromCode, goals, levelFor, loadSave, move, newGame, progress, record, snap, stars, storeSave, toCode, top, xy,
   type Frame, type Game, type Level,
 } from './sweets-engine'
-import { Candy, CandyDefs } from './candies'
+import { CANDY_COLOR, Candy, CandyDefs } from './candies'
 
+const WORDS = ['', '', '', 'Yummy!', 'Scrumptious!', 'Sugar Rush!'] // shown on long chain reactions
+const at = (i: number) => ({ '--x': xy(i)[0], '--y': xy(i)[1] }) as React.CSSProperties
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const DIFFS = ['easy', 'medium', 'hard'] as const
 const DIFF_TEXT: Record<string, string> = { easy: 'Score goal · 30 moves', medium: 'Jelly + collect · 25 moves', hard: 'Jelly + crates · 20 moves' }
@@ -17,6 +19,9 @@ export function Board({ lv, seed, locked, onMove }: { lv: Level; seed: number; l
   const [f, setF] = useState<Frame>(() => snap(g))
   const [sel, setSel] = useState(-1)
   const [hint, setHint] = useState<number[]>([])
+  const [bursts, setBursts] = useState<{ key: number; i: number; c: number; s: string }[]>([]) // crushed candies, kept until their effect ends
+  const [fx, setFx] = useState<{ key: number; text: string; x: number; y: number; word: string } | null>(null)
+  const seq = useRef(0)
   const busy = useRef(false), start = useRef<{ i: number; x: number; y: number } | null>(null), ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => { // idle for 5 seconds: show a hint
@@ -32,11 +37,23 @@ export function Board({ lv, seed, locked, onMove }: { lv: Level; seed: number; l
     setSel(-1)
     const frames: Frame[] = []
     const ok = move(g, a, b, fr => frames.push(fr))
-    let chain = 0
+    let chain = 0, last = frames[0].score
     for (const fr of frames) {
       setF(fr)
-      if (fr.pop.length) sfx(520 + 90 * chain++, 0.1, 'triangle', 0.04)
-      await sleep(fr.pop.length ? 210 : 170)
+      if (fr.pop.length) {
+        chain++
+        const ks = fr.pop.map(p => ({ key: ++seq.current, i: p.i, c: p.k.c, s: p.k.s as string }))
+        setBursts(b => [...b, ...ks])
+        setTimeout(() => setBursts(b => b.filter(x => !ks.includes(x))), 700)
+        const avg = (k: number) => fr.pop.reduce((t, p) => t + xy(p.i)[k], 0) / fr.pop.length
+        setFx({ key: ++seq.current, text: '+' + (fr.score - last).toLocaleString(), x: avg(0), y: avg(1), word: WORDS[Math.min(chain, WORDS.length - 1)] })
+        last = fr.score
+        if (fr.pop.length >= 9) ref.current?.animate( // big blast: shake the board
+          [0, -7, 6, -4, 3, 0].map((d, k) => ({ transform: `translate(${d}px, ${k % 2 ? 3 : -3}px)` })), { duration: 380 })
+        sfx(520 + 90 * chain, 0.1, 'triangle', 0.04)
+        sfx(1200 + 120 * chain, 0.05, 'sine', 0.02)
+      }
+      await sleep(fr.pop.length ? 260 : 190)
     }
     if (!ok) sfx(160, 0.12, 'square', 0.03)
     else {
@@ -99,9 +116,15 @@ export function Board({ lv, seed, locked, onMove }: { lv: Level; seed: number; l
           <div key={k.id} className={`sr-candy c${k.c} ${k.s} ${sel === i ? 'sel' : ''} ${hint.includes(i) ? 'hint' : ''}`}
             style={{ '--x': xy(i)[0], '--y': xy(i)[1], '--d': f.drop[k.id] ?? 0 } as React.CSSProperties}><Candy c={k.c} /></div>
         ))}
-        {f.pop.map(p => (
-          <div key={'p' + p.k.id} className={`sr-candy pop c${p.k.c} ${p.k.s}`} style={{ '--x': xy(p.i)[0], '--y': xy(p.i)[1] } as React.CSSProperties}><Candy c={p.k.c} /></div>
+        {bursts.map(b => (
+          <div key={b.key} className="sr-burst" style={{ ...at(b.i), '--cc': CANDY_COLOR[b.c] ?? '#ff4f9a' } as React.CSSProperties}>
+            <Candy c={b.c} />
+            {[0, 60, 120, 180, 240, 300].map(a => <i key={a} style={{ '--a': `${a + (b.key % 5) * 11}deg` } as React.CSSProperties} />)}
+          </div>
         ))}
+        {bursts.filter(b => b.s).map(b => <div key={'fx' + b.key} className={`sr-blast ${b.s}`} style={at(b.i)} />)}
+        {fx && <div key={fx.key} className="sr-float" style={{ '--x': fx.x, '--y': fx.y } as React.CSSProperties}>{fx.text}</div>}
+        {fx?.word && <div key={'w' + fx.key} className="sr-word">{fx.word}</div>}
       </div>
       <p className="muted small center">Swipe a candy, or tap two neighbours, to swap them. Line up 3 or more. Match 4 for a striped candy, an L or T for a wrapped one, and 5 for a colour bomb.</p>
     </div>

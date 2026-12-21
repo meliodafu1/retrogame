@@ -9,6 +9,7 @@ const COL = [ // light, mid, dark, outline
   ['#f5c2ff', '#c133ff', '#6a0dad', '#36025c'], // grape swirl
   ['#ffd9b0', '#ff8a1f', '#c24a00', '#5e2300'], // orange heart gummy
 ]
+export const CANDY_COLOR = COL.map(c => c[1])
 const SHAPE = [
   'M21 50 a29 26 0 1 0 58 0 a29 26 0 1 0 -58 0 Z',
   'M50 9 Q54 9 58 11 L84 26 Q88 29 88 34 L88 66 Q88 71 84 74 L58 89 Q50 93 42 89 L16 74 Q12 71 12 66 L12 34 Q12 29 16 26 L42 11 Q46 9 50 9 Z',
