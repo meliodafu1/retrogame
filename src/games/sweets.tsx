@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GameDef, GameProps } from '../net'
-import { isMuted, jingle, setMuted, sfx, who } from '../util'
+import { crush, isMuted, jingle, setMuted, sfx, who } from '../util'
 import {
   N, PRESETS, adj, findMove, fromCode, goals, levelFor, loadSave, move, newGame, progress, record, snap, stars, storeSave, toCode, top, xy,
   type Frame, type Game, type Level,
@@ -50,8 +50,7 @@ export function Board({ lv, seed, locked, onMove }: { lv: Level; seed: number; l
         last = fr.score
         if (fr.pop.length >= 9) ref.current?.animate( // big blast: shake the board
           [0, -7, 6, -4, 3, 0].map((d, k) => ({ transform: `translate(${d}px, ${k % 2 ? 3 : -3}px)` })), { duration: 380 })
-        sfx(520 + 90 * chain, 0.1, 'triangle', 0.04)
-        sfx(1200 + 120 * chain, 0.05, 'sine', 0.02)
+        crush(chain, fr.pop.length)
       }
       await sleep(fr.pop.length ? 260 : 190)
     }

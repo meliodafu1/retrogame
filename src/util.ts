@@ -77,21 +77,40 @@ export function startMusic() {
 }
 export function stopMusic() { clearInterval(loop); loop = undefined }
 
+// Candy crush: a quick musical arpeggio that climbs a major scale with each chain step,
+// with an extra sparkle on top for big clears (5+ candies).
+const SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19]
+export function crush(chain: number, size: number) {
+  if (muted) return
+  const t = ctx?.currentTime ?? 0, r = SCALE[Math.min(chain - 1, SCALE.length - 1)]
+  ;[0, 4, 7].forEach((d, k) => tone(hz(r + d), 0.22, 'triangle', 0.045, t + k * 0.04))
+  tone(hz(r + 24), 0.12, 'sine', 0.02, t + 0.12)
+  if (size >= 5) [12, 16, 19, 24].forEach((d, k) => tone(hz(r + d), 0.18, 'sine', 0.025, t + 0.16 + k * 0.035))
+}
+
 // Level cleared / game over fanfare. Pauses the music while it plays.
 let lastJingle = 0
 export function jingle(won: boolean) {
-  if (muted || Date.now() - lastJingle < 2500) return
+  if (muted || Date.now() - lastJingle < 4000) return
   lastJingle = Date.now()
   const was = !!loop
   stopMusic()
   let t = 0
   try { t = (ctx ??= new AudioContext()).currentTime } catch { return }
-  const notes = won ? [0, 4, 7, 12, 7, 12, 16, 19, 24] : [7, 6, 5, 4, 0]
-  const len = won ? 0.09 : 0.22
-  notes.forEach((n, k) => {
-    const last = k === notes.length - 1
-    tone(hz(n), last ? 1.2 : len * 1.5, won ? 'triangle' : 'square', won ? 0.06 : 0.025, t + 0.05 + k * len)
-    if (won && last) [4, 7].forEach(d => tone(hz(n - 12 + d), 1.2, 'sine', 0.04, t + 0.05 + k * len))
-  })
-  if (was) setTimeout(startMusic, 2800)
+  // [semitone, length in beats]: an original victory tune, or a droopy game-over tune
+  const B = won ? 0.13 : 0.2
+  const mel: [number, number][] = won
+    ? [[0, 1], [4, 1], [7, 1], [12, 2], [7, 1], [12, 1], [16, 3], [14, 1], [12, 1], [14, 1], [16, 1], [19, 1], [24, 6]]
+    : [[7, 2], [5, 1], [4, 2], [2, 1], [0, 2], [-1, 2], [-5, 3], [-12, 6]]
+  const bass: [number, number][] = won
+    ? [[-24, 4], [-19, 4], [-17, 4], [-24, 8]]
+    : [[-17, 4], [-19, 4], [-22, 4], [-24, 6]]
+  const play = (seq: [number, number][], type: OscillatorType, vol: number) => {
+    let at = t + 0.05
+    for (const [n, len] of seq) { tone(hz(n), len * B * 1.3, type, vol, at); at += len * B }
+  }
+  play(mel, won ? 'triangle' : 'square', won ? 0.06 : 0.025)
+  play(bass, 'sine', 0.06)
+  if (won) [0, 4, 7].forEach(d => tone(hz(24 + d), 1.2, 'sine', 0.025, t + 0.05 + 19 * B)) // final chord shimmer
+  if (was) setTimeout(startMusic, 4200)
 }
