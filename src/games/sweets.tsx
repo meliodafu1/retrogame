@@ -5,7 +5,7 @@ import {
   N, PRESETS, adj, findMove, fromCode, goals, levelFor, loadSave, move, newGame, progress, record, snap, stars, storeSave, toCode, top, xy,
   type Frame, type Game, type Level,
 } from './sweets-engine'
-import { CANDY_COLOR, Candy, CandyDefs } from './candies'
+import { CANDY_COLOR, Candy } from './candies'
 
 const WORDS = ['', '', '', 'Yummy!', 'Scrumptious!', 'Sugar Rush!'] // shown on long chain reactions
 const at = (i: number) => ({ '--x': xy(i)[0], '--y': xy(i)[1] }) as React.CSSProperties
@@ -94,7 +94,6 @@ export function Board({ lv, seed, locked, onMove }: { lv: Level; seed: number; l
 
   return (
     <div className="sr">
-      <CandyDefs />
       <div className="sr-hud">
         <div className="sr-stat"><small>Moves</small><b className={f.moves <= 3 ? 'low' : ''}>{f.moves}</b></div>
         <div className="sr-goals">
