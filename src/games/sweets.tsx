@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GameDef, GameProps } from '../net'
-import { isMuted, setMuted, sfx, who } from '../util'
+import { isMuted, jingle, setMuted, sfx, who } from '../util'
 import {
   N, PRESETS, adj, findMove, fromCode, goals, levelFor, loadSave, move, newGame, progress, record, snap, stars, storeSave, toCode, top, xy,
   type Frame, type Game, type Level,
@@ -57,7 +57,7 @@ export function Board({ lv, seed, locked, onMove }: { lv: Level; seed: number; l
     }
     if (!ok) sfx(160, 0.12, 'square', 0.03)
     else {
-      if (g.done) sfx(g.won ? 880 : 200, 0.4, 'triangle')
+      if (g.done) jingle(g.won)
       onMove?.(g)
     }
     busy.current = false

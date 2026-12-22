@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoom, joinRoom, type Handlers, type Player, type Room, type Session } from './net'
 import { GAMES } from './games'
-import { isMuted, setMuted, sfx, who } from './util'
+import { isMuted, jingle, setMuted, sfx, who } from './util'
 import { Solo } from './games/sweets'
 
 type Toast = { id: number; text: string; err?: boolean }
@@ -214,7 +214,7 @@ function GameOver({ room, s }: { room: Room; s: Session }) {
   const r = room.gs.result ?? {}
   const rows = Object.entries(r.pts ?? {}) as [string, number][]
   rows.sort((a, b) => b[1] - a[1])
-  useEffect(() => { sfx(r.winner === s.me ? 880 : 330, 0.4, 'triangle') }, [])
+  useEffect(() => { jingle(r.winner === s.me) }, [])
   return (
     <div className="overlay">
       <div className="panel modal pop">
